@@ -69,7 +69,7 @@ public class BottomMenuListener implements Listener {
         inv.setItem(22, createMenuItem(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE + "Settings", ChatColor.GRAY + "Right-click to toggle settings."));
 
         // Place glass panes as decoration in other slots
-        ItemStack placeholder = createMenuItem(Material.STAINED_GLASS_PANE, " ", "");
+        ItemStack placeholder = createMenuItem(Material.GRAY_STAINED_GLASS_PANE, " ", "");
         for (int i = 0; i < 36; i++) {
             if (inv.getItem(i) == null) {
                 inv.setItem(i, placeholder);
