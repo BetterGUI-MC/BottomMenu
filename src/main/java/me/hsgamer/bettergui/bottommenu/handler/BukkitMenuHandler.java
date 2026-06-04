@@ -61,16 +61,24 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         }
     }
 
+    private Map<Integer, ItemStack> closeAndGetInventory(UUID uuid) {
+        PlayerView playerView = viewMap.remove(uuid);
+        if (playerView == null) {
+            return Collections.emptyMap();
+        }
+
+        MenuView view = playerView.view;
+        view.onClose();
+
+        return playerView.savedInventories;
+    }
+
     @Override
     public void close(Player player) {
         UUID uuid = player.getUniqueId();
         if (!viewMap.containsKey(uuid)) return;
 
-        PlayerView playerView = viewMap.remove(uuid);
-        MenuView view = playerView.view;
-        view.onClose();
-
-        Map<Integer, ItemStack> contents = playerView.savedInventories;
+        Map<Integer, ItemStack> contents = closeAndGetInventory(uuid);
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
             inv.setItem(i, contents.getOrDefault(i, null));
@@ -169,12 +177,9 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         Player player = event.getEntity();
         if (!hasMenu(player)) return;
 
-        PlayerView playerView = viewMap.remove(player.getUniqueId());
-        MenuView view = playerView.view;
-        view.onClose();
+        Map<Integer, ItemStack> contents = closeAndGetInventory(player.getUniqueId());
 
         // Restore inventory before drops are calculated
-        Map<Integer, ItemStack> contents = playerView.savedInventories;
         List<ItemStack> drops = event.getDrops();
         drops.clear();
         for (ItemStack item : contents.values()) {
