@@ -26,9 +26,7 @@ public class BottomMenuCommand extends BukkitCommand {
 
         Player player = (Player) sender;
         MenuHandler menuHandler = addon.getMenuHandler();
-        if (menuHandler.hasMenu(player)) {
-            menuHandler.close(player);
-        } else {
+        if (!menuHandler.hasMenu(player)) {
             menuHandler.view(player, new SampleMenuView(player.getUniqueId()));
         }
         return true;
