@@ -1,5 +1,7 @@
 package me.hsgamer.bettergui.bottommenu;
 
+import me.hsgamer.bettergui.bottommenu.handler.MenuHandler;
+import me.hsgamer.bettergui.bottommenu.view.SampleMenuView;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.defaults.BukkitCommand;
@@ -8,11 +10,11 @@ import org.bukkit.entity.Player;
 import java.util.Collections;
 
 public class BottomMenuCommand extends BukkitCommand {
-    private final BottomMenuListener listener;
+    private final BottomMenu addon;
 
-    public BottomMenuCommand(BottomMenuListener listener) {
+    public BottomMenuCommand(BottomMenu addon) {
         super("bottommenu", "Toggle the Bottom Menu in inventory", "/bottommenu", Collections.singletonList("bmenu"));
-        this.listener = listener;
+        this.addon = addon;
     }
 
     @Override
@@ -23,7 +25,12 @@ public class BottomMenuCommand extends BukkitCommand {
         }
 
         Player player = (Player) sender;
-        listener.toggleMenu(player);
+        MenuHandler menuHandler = addon.getMenuHandler();
+        if (menuHandler.hasMenu(player)) {
+            menuHandler.close(player);
+        } else {
+            menuHandler.view(player, new SampleMenuView(player.getUniqueId()));
+        }
         return true;
     }
 }
