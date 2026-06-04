@@ -10,4 +10,8 @@ public interface MenuView {
     void onClick(int slot);
 
     void onClose();
+
+    default long getUpdateInterval() {
+        return 0;
+    }
 }

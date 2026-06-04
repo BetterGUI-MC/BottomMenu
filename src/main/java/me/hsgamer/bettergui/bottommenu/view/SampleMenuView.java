@@ -14,6 +14,7 @@ import java.util.UUID;
 
 public class SampleMenuView implements MenuView {
     private final UUID uuid;
+    private int counter = 0;
 
     public SampleMenuView(UUID uuid) {
         this.uuid = uuid;
@@ -21,6 +22,7 @@ public class SampleMenuView implements MenuView {
 
     @Override
     public Map<Integer, ItemStack> getItems() {
+        counter++;
         Map<Integer, ItemStack> items = new HashMap<>();
 
         // Hotbar (slots 0-8)
@@ -30,7 +32,7 @@ public class SampleMenuView implements MenuView {
         items.put(8, createMenuItem(Material.BARRIER, ChatColor.RED + "Close Menu", ChatColor.GRAY + "Right-click to close BottomMenu."));
 
         // Main inventory (slots 9-35)
-        items.put(13, createMenuItem(Material.DIAMOND, ChatColor.BLUE + "Player Profile", ChatColor.GRAY + "Right-click to view stats."));
+        items.put(13, createMenuItem(Material.DIAMOND, ChatColor.BLUE + "Player Profile", ChatColor.GRAY + "Updates: " + ChatColor.YELLOW + counter));
         items.put(22, createMenuItem(Material.NETHER_STAR, ChatColor.LIGHT_PURPLE + "Settings", ChatColor.GRAY + "Right-click to toggle settings."));
 
         // Decorative glass panes in other slots
@@ -73,17 +75,12 @@ public class SampleMenuView implements MenuView {
                 player.sendMessage(ChatColor.YELLOW + "Clicked Shop!");
                 break;
             case 13:
-                player.sendMessage(ChatColor.YELLOW + "Clicked Player Profile!");
+                player.sendMessage(ChatColor.YELLOW + "Clicked Player Profile! Updates so far: " + counter);
                 break;
             case 22:
                 player.sendMessage(ChatColor.YELLOW + "Clicked Settings!");
                 break;
             case 8:
-                // Let the menu command or listener close it
-                // We can close by dispatching close command or calling plugin/handler close.
-                // In BukkitMenuHandler, close is exposed. But wait, how does a MenuView request a close?
-                // The handler executes bmenu toggle/close, or the command does.
-                // Let's perform Bukkit command close or let the click execute /bottommenu command.
                 player.performCommand("bottommenu");
                 break;
             default:
@@ -93,6 +90,11 @@ public class SampleMenuView implements MenuView {
 
     @Override
     public void onClose() {
+    }
+
+    @Override
+    public long getUpdateInterval() {
+        return 20L; // Update every 1 second (20 ticks)
     }
 }
 

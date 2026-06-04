@@ -1,7 +1,9 @@
 package me.hsgamer.bettergui.bottommenu.handler;
 
+import io.github.projectunified.minelib.scheduler.common.task.Task;
 import me.hsgamer.bettergui.bottommenu.BottomMenu;
 import me.hsgamer.bettergui.bottommenu.view.MenuView;
+import me.hsgamer.bettergui.util.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -20,10 +22,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class BukkitMenuHandler implements MenuHandler, Listener {
     private final BottomMenu addon;
-    private final Map<UUID, PlayerView> viewMap = new HashMap<>();
+    private final Map<UUID, PlayerView> viewMap = new ConcurrentHashMap<>();
 
     public BukkitMenuHandler(BottomMenu addon) {
         this.addon = addon;
@@ -39,25 +42,57 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         UUID uuid = player.getUniqueId();
         PlayerInventory inv = player.getInventory();
 
-        PlayerView playerView;
-        if (viewMap.containsKey(uuid)) {
-            playerView = viewMap.get(uuid);
-        } else {
-            Map<Integer, ItemStack> contents = new HashMap<>(36);
-            for (int i = 0; i < 36; i++) {
-                ItemStack item = inv.getItem(i);
-                if (item != null && item.getType() != Material.AIR) {
-                    contents.put(i, item);
+        PlayerView playerView = viewMap.compute(uuid, (key, current) -> {
+            if (current != null) {
+                return current;
+            } else {
+                Map<Integer, ItemStack> contents = new HashMap<>(36);
+                for (int i = 0; i < 36; i++) {
+                    ItemStack item = inv.getItem(i);
+                    if (item != null && item.getType() != Material.AIR) {
+                        contents.put(i, item);
+                    }
                 }
+                return new PlayerView(contents);
             }
-            playerView = new PlayerView(contents);
-            viewMap.put(uuid, playerView);
-        }
+        });
 
-        playerView.view = view;
-        Map<Integer, ItemStack> menuItems = view.getItems();
-        for (int i = 0; i < 36; i++) {
-            inv.setItem(i, menuItems.getOrDefault(i, null));
+        synchronized (playerView) {
+            if (playerView.task != null) {
+                playerView.task.cancel();
+                playerView.task = null;
+            }
+            playerView.view = view;
+
+            // Set initial items
+            Map<Integer, ItemStack> menuItems = view.getItems();
+            for (int i = 0; i < 36; i++) {
+                inv.setItem(i, menuItems.getOrDefault(i, null));
+            }
+
+            // Schedule update task if interval > 0
+            long interval = view.getUpdateInterval();
+            if (interval > 0) {
+                playerView.task = SchedulerUtil.entity(player).runTimer(() -> {
+                    PlayerView currentView = viewMap.get(uuid);
+                    if (currentView == null) {
+                        return;
+                    }
+                    synchronized (currentView) {
+                        if (currentView.view != view) {
+                            return;
+                        }
+                        Player onlinePlayer = Bukkit.getPlayer(uuid);
+                        if (onlinePlayer != null && onlinePlayer.isOnline()) {
+                            Map<Integer, ItemStack> updatedItems = view.getItems();
+                            PlayerInventory currentInv = onlinePlayer.getInventory();
+                            for (int i = 0; i < 36; i++) {
+                                currentInv.setItem(i, updatedItems.getOrDefault(i, null));
+                            }
+                        }
+                    }
+                }, interval, interval);
+            }
         }
     }
 
@@ -67,10 +102,17 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
             return Collections.emptyMap();
         }
 
-        MenuView view = playerView.view;
-        view.onClose();
+        synchronized (playerView) {
+            if (playerView.task != null) {
+                playerView.task.cancel();
+                playerView.task = null;
+            }
 
-        return playerView.savedInventories;
+            MenuView view = playerView.view;
+            view.onClose();
+
+            return playerView.savedInventories;
+        }
     }
 
     @Override
@@ -79,6 +121,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         if (!viewMap.containsKey(uuid)) return;
 
         Map<Integer, ItemStack> contents = closeAndGetInventory(uuid);
+
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
             inv.setItem(i, contents.getOrDefault(i, null));
@@ -96,6 +139,8 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null && player.isOnline()) {
                 close(player);
+            } else {
+                closeAndGetInventory(uuid);
             }
         }
         viewMap.clear();
@@ -106,8 +151,13 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         PlayerView playerView = viewMap.get(player.getUniqueId());
         if (playerView == null) return;
 
-        MenuView view = playerView.view;
-        view.onClick(slot);
+        MenuView view;
+        synchronized (playerView) {
+            view = playerView.view;
+        }
+        if (view != null) {
+            view.onClick(slot);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -192,6 +242,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     private static final class PlayerView {
         private final Map<Integer, ItemStack> savedInventories;
         private MenuView view;
+        private Task task;
 
         private PlayerView(Map<Integer, ItemStack> savedInventories) {
             this.savedInventories = savedInventories;
