@@ -1,5 +1,6 @@
 package me.hsgamer.bettergui.bottommenu.view;
 
+import me.hsgamer.bettergui.bottommenu.BottomMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -13,10 +14,12 @@ import java.util.Map;
 import java.util.UUID;
 
 public class SampleMenuView implements MenuView {
+    private final BottomMenu addon;
     private final UUID uuid;
     private int counter = 0;
 
-    public SampleMenuView(UUID uuid) {
+    public SampleMenuView(BottomMenu addon, UUID uuid) {
+        this.addon = addon;
         this.uuid = uuid;
     }
 
@@ -81,7 +84,7 @@ public class SampleMenuView implements MenuView {
                 player.sendMessage(ChatColor.YELLOW + "Clicked Settings!");
                 break;
             case 8:
-                player.performCommand("bottommenu");
+                addon.getMenuHandler().close(player);
                 break;
             default:
                 break;

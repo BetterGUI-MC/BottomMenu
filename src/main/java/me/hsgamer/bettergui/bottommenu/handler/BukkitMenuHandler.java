@@ -229,8 +229,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         Player player = (Player) event.getPlayer();
         if (!hasMenu(player)) return;
 
-        // If the inventory being closed is a container (like a chest GUI) and not the PlayerInventory itself
-        if (!(event.getInventory() instanceof PlayerInventory)) {
+        if (!(event.getInventory().getHolder() instanceof Player)) {
             close(player);
         }
     }
