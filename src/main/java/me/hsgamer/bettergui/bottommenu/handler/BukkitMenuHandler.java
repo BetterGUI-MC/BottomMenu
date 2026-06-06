@@ -147,7 +147,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         HandlerList.unregisterAll(this);
     }
 
-    private void handleMenuClick(Player player, int slot) {
+    private void handleMenuClick(Player player, InventoryClickEvent event) {
         PlayerView playerView = viewMap.get(player.getUniqueId());
         if (playerView == null) return;
 
@@ -156,7 +156,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
             view = playerView.view;
         }
         if (view != null) {
-            view.onClick(slot);
+            view.onClick(event);
         }
     }
 
@@ -169,7 +169,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         int slot = event.getSlot();
         if (event.getClickedInventory() instanceof PlayerInventory && slot >= 0 && slot < 36) {
             event.setCancelled(true);
-            handleMenuClick(player, slot);
+            handleMenuClick(player, event);
         } else if (event.getHotbarButton() >= 0 && event.getHotbarButton() < 9) {
             // Block hotbar swapping
             event.setCancelled(true);
@@ -180,18 +180,13 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         if (!hasMenu(player)) return;
-
         event.setCancelled(true);
-        PlayerInventory inv = player.getInventory();
-        int slot = inv.getHeldItemSlot();
-        handleMenuClick(player, slot);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
         if (!hasMenu(player)) return;
-
         event.setCancelled(true);
     }
 

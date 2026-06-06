@@ -1,5 +1,6 @@
 package me.hsgamer.bettergui.bottommenu.view;
 
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Map;
@@ -7,7 +8,7 @@ import java.util.Map;
 public interface MenuView {
     Map<Integer, ItemStack> getItems();
 
-    void onClick(int slot);
+    void onClick(InventoryClickEvent event);
 
     void onClose();
 
