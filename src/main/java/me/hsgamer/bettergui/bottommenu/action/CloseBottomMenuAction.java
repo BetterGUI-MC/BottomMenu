@@ -1,6 +1,6 @@
 package me.hsgamer.bettergui.bottommenu.action;
 
-import me.hsgamer.bettergui.bottommenu.BottomMenu;
+import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
 import me.hsgamer.bettergui.util.SchedulerUtil;
 import me.hsgamer.hscore.action.common.Action;
 import me.hsgamer.hscore.common.StringReplacer;
@@ -11,13 +11,13 @@ import org.bukkit.entity.Player;
 import java.util.UUID;
 
 public class CloseBottomMenuAction implements Action {
-    private final BottomMenu addon;
+    private final BottomMenuAddon addon;
 
-    private CloseBottomMenuAction(BottomMenu addon) {
+    private CloseBottomMenuAction(BottomMenuAddon addon) {
         this.addon = addon;
     }
 
-    public static CloseBottomMenuAction create(BottomMenu addon) {
+    public static CloseBottomMenuAction create(BottomMenuAddon addon) {
         return new CloseBottomMenuAction(addon);
     }
 

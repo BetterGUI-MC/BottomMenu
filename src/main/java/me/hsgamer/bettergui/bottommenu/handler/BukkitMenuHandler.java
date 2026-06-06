@@ -1,7 +1,7 @@
 package me.hsgamer.bettergui.bottommenu.handler;
 
 import io.github.projectunified.minelib.scheduler.common.task.Task;
-import me.hsgamer.bettergui.bottommenu.BottomMenu;
+import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
 import me.hsgamer.bettergui.bottommenu.view.MenuView;
 import me.hsgamer.bettergui.util.SchedulerUtil;
 import org.bukkit.Bukkit;
@@ -26,10 +26,10 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class BukkitMenuHandler implements MenuHandler, Listener {
-    private final BottomMenu addon;
+    private final BottomMenuAddon addon;
     private final Map<UUID, PlayerView> viewMap = new ConcurrentHashMap<>();
 
-    public BukkitMenuHandler(BottomMenu addon) {
+    public BukkitMenuHandler(BottomMenuAddon addon) {
         this.addon = addon;
     }
 

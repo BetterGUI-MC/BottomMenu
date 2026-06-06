@@ -18,7 +18,7 @@
   <description>Menu in bottom inventory</description>
 
   <properties>
-    <project.mainClass>me.hsgamer.bettergui.bottommenu.BottomMenu</project.mainClass>
+    <project.mainClass>me.hsgamer.bettergui.bottommenu.BottomMenuAddon</project.mainClass>
   </properties>
 
   <repositories>

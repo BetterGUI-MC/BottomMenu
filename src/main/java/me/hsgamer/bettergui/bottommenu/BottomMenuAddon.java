@@ -7,7 +7,7 @@ import me.hsgamer.bettergui.bottommenu.handler.MenuHandler;
 import me.hsgamer.bettergui.builder.ActionBuilder;
 import me.hsgamer.hscore.expansion.common.Expansion;
 
-public final class BottomMenu implements Expansion, GetPlugin {
+public final class BottomMenuAddon implements Expansion, GetPlugin {
     private MenuHandler menuHandler;
 
     @Override
