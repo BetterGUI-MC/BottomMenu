@@ -13,7 +13,6 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -221,17 +220,6 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         close(event.getPlayer());
-    }
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onInventoryClose(InventoryCloseEvent event) {
-        if (!(event.getPlayer() instanceof Player)) return;
-        Player player = (Player) event.getPlayer();
-        if (!hasMenu(player)) return;
-
-        if (!(event.getInventory().getHolder() instanceof Player)) {
-            close(player);
-        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
