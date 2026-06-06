@@ -1,6 +1,7 @@
 package me.hsgamer.bettergui.bottommenu.menu;
 
 import me.hsgamer.bettergui.api.button.WrappedButton;
+import me.hsgamer.bettergui.api.menu.Menu;
 import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
 import me.hsgamer.bettergui.bottommenu.view.MenuView;
 import me.hsgamer.bettergui.builder.ButtonBuilder;
@@ -136,5 +137,10 @@ public class BottomMenu extends BaseMenu {
     @Override
     public void closeAll() {
         // EMPTY
+    }
+
+    @Override
+    public void setParentMenu(UUID uuid, Menu menu) {
+        // DISABLED - this is a secondary menu
     }
 }
