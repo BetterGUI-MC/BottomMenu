@@ -4,7 +4,7 @@ import me.hsgamer.bettergui.bottommenu.view.MenuView;
 import org.bukkit.entity.Player;
 
 public interface MenuHandler {
-    boolean hasMenu(Player player);
+    boolean contains(Player player);
 
     void view(Player player, MenuView view);
 

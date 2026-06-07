@@ -33,7 +33,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     }
 
     @Override
-    public boolean hasMenu(Player player) {
+    public boolean contains(Player player) {
         return viewMap.containsKey(player.getUniqueId());
     }
 
@@ -164,7 +164,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
         Player player = (Player) event.getWhoClicked();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
 
         int slot = event.getSlot();
         if (event.getClickedInventory() instanceof PlayerInventory && slot >= 0 && slot < 36) {
@@ -179,14 +179,14 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
         event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
         event.setCancelled(true);
     }
 
@@ -194,7 +194,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
         Player player = (Player) event.getWhoClicked();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
 
         // Prevent dragging menu items into any player inventory slots
         for (int slot : event.getRawSlots()) {
@@ -208,7 +208,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onSwapHand(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
         event.setCancelled(true);
     }
 
@@ -220,7 +220,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
-        if (!hasMenu(player)) return;
+        if (!contains(player)) return;
 
         Map<Integer, ItemStack> contents = closeAndGetInventory(player.getUniqueId());
 
