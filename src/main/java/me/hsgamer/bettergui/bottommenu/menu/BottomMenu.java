@@ -105,6 +105,12 @@ public class BottomMenu extends BaseMenu {
                 .map(WrappedButton.class::cast)
                 .ifPresent(button -> button.refresh(uuid));
 
+        if (!openActionApplier.isEmpty()) {
+            BatchRunnable batchRunnable = new BatchRunnable();
+            batchRunnable.getTaskPool(ProcessApplierConstants.ACTION_STAGE).addLast(process -> openActionApplier.accept(uuid, process));
+            SchedulerUtil.async().run(batchRunnable);
+        }
+
         MenuView view = new MenuView() {
             private final AtomicReference<Map<Integer, DisplayButton>> displayButtonMapRef = new AtomicReference<>(null);
 
@@ -130,9 +136,11 @@ public class BottomMenu extends BaseMenu {
 
             @Override
             public void onClose() {
-                BatchRunnable batchRunnable = new BatchRunnable();
-                batchRunnable.getTaskPool(ProcessApplierConstants.ACTION_STAGE).addLast(process -> closeActionApplier.accept(uuid, process));
-                SchedulerUtil.async().run(batchRunnable);
+                if (!closeActionApplier.isEmpty()) {
+                    BatchRunnable batchRunnable = new BatchRunnable();
+                    batchRunnable.getTaskPool(ProcessApplierConstants.ACTION_STAGE).addLast(process -> closeActionApplier.accept(uuid, process));
+                    SchedulerUtil.async().run(batchRunnable);
+                }
             }
 
             @Override
