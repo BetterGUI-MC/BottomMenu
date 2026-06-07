@@ -72,7 +72,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
 
             // Schedule update task if interval > 0
             long interval = view.getUpdateInterval();
-            if (interval > 0) {
+            if (interval >= 0) {
                 playerView.task = SchedulerUtil.entity(player).runTimer(() -> {
                     PlayerView currentView = viewMap.get(uuid);
                     if (currentView == null) {
