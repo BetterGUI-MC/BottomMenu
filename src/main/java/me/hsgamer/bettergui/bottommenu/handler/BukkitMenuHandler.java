@@ -42,25 +42,20 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         UUID uuid = player.getUniqueId();
         PlayerInventory inv = player.getInventory();
 
-        PlayerView playerView = viewMap.compute(uuid, (key, current) -> {
-            if (current != null) {
-                return current;
-            } else {
-                Map<Integer, ItemStack> contents = new HashMap<>(36);
-                for (int i = 0; i < 36; i++) {
-                    ItemStack item = inv.getItem(i);
-                    if (item != null && item.getType() != Material.AIR) {
-                        contents.put(i, item);
-                    }
+        PlayerView playerView = viewMap.computeIfAbsent(uuid, k -> {
+            Map<Integer, ItemStack> contents = new HashMap<>(36);
+            for (int i = 0; i < 36; i++) {
+                ItemStack item = inv.getItem(i);
+                if (item != null && item.getType() != Material.AIR) {
+                    contents.put(i, item);
                 }
-                return new PlayerView(contents);
             }
+            return new PlayerView(contents);
         });
 
         synchronized (playerView) {
             if (playerView.task != null) {
                 playerView.task.cancel();
-                playerView.task = null;
             }
             playerView.view = view;
 
@@ -70,18 +65,14 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
                 inv.setItem(i, menuItems.getOrDefault(i, null));
             }
 
-            // Schedule update task if interval > 0
+            // Schedule update task if interval >= 0
             long interval = view.getUpdateInterval();
             if (interval >= 0) {
                 playerView.task = SchedulerUtil.entity(player).runTimer(() -> {
                     PlayerView currentView = viewMap.get(uuid);
-                    if (currentView == null) {
-                        return;
-                    }
+                    if (currentView == null) return;
                     synchronized (currentView) {
-                        if (currentView.view != view) {
-                            return;
-                        }
+                        if (currentView.view != view) return;
                         Player onlinePlayer = Bukkit.getPlayer(uuid);
                         if (onlinePlayer != null && onlinePlayer.isOnline()) {
                             Map<Integer, ItemStack> updatedItems = view.getItems();
@@ -105,12 +96,8 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         synchronized (playerView) {
             if (playerView.task != null) {
                 playerView.task.cancel();
-                playerView.task = null;
             }
-
-            MenuView view = playerView.view;
-            view.onClose();
-
+            playerView.view.onClose();
             return playerView.savedInventories;
         }
     }
@@ -121,7 +108,6 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         if (!viewMap.containsKey(uuid)) return;
 
         Map<Integer, ItemStack> contents = closeAndGetInventory(uuid);
-
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
             inv.setItem(i, contents.getOrDefault(i, null));
@@ -171,7 +157,6 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
             event.setCancelled(true);
             handleMenuClick(player, event);
         } else if (event.getHotbarButton() >= 0 && event.getHotbarButton() < 9) {
-            // Block hotbar swapping
             event.setCancelled(true);
         }
     }
@@ -179,15 +164,17 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (!contains(player)) return;
-        event.setCancelled(true);
+        if (contains(player)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
-        if (!contains(player)) return;
-        event.setCancelled(true);
+        if (contains(player)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -196,7 +183,6 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         Player player = (Player) event.getWhoClicked();
         if (!contains(player)) return;
 
-        // Prevent dragging menu items into any player inventory slots
         for (int slot : event.getRawSlots()) {
             if (slot >= event.getView().getTopInventory().getSize() && (slot - event.getView().getTopInventory().getSize()) < 36) {
                 event.setCancelled(true);
@@ -208,8 +194,9 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onSwapHand(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        if (!contains(player)) return;
-        event.setCancelled(true);
+        if (contains(player)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler
@@ -223,8 +210,6 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
         if (!contains(player)) return;
 
         Map<Integer, ItemStack> contents = closeAndGetInventory(player.getUniqueId());
-
-        // Restore inventory before drops are calculated
         List<ItemStack> drops = event.getDrops();
         drops.clear();
         for (ItemStack item : contents.values()) {

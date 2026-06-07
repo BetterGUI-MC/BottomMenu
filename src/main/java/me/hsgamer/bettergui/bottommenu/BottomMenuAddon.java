@@ -1,20 +1,33 @@
 package me.hsgamer.bettergui.bottommenu;
 
+import me.hsgamer.bettergui.api.addon.GetLogger;
 import me.hsgamer.bettergui.api.addon.GetPlugin;
+import me.hsgamer.bettergui.api.addon.Reloadable;
 import me.hsgamer.bettergui.bottommenu.action.CloseBottomMenuAction;
+import me.hsgamer.bettergui.bottommenu.config.MainConfig;
 import me.hsgamer.bettergui.bottommenu.handler.BukkitMenuHandler;
 import me.hsgamer.bettergui.bottommenu.handler.MenuHandler;
+import me.hsgamer.bettergui.bottommenu.handler.PacketMenuHandler;
 import me.hsgamer.bettergui.bottommenu.menu.BottomMenu;
 import me.hsgamer.bettergui.builder.ActionBuilder;
 import me.hsgamer.bettergui.builder.MenuBuilder;
+import me.hsgamer.hscore.bukkit.config.BukkitConfig;
+import me.hsgamer.hscore.config.proxy.ConfigGenerator;
 import me.hsgamer.hscore.expansion.common.Expansion;
+import me.hsgamer.hscore.expansion.extra.expansion.DataFolder;
+import me.hsgamer.hscore.logger.common.LogLevel;
+import org.bukkit.Bukkit;
 
-public final class BottomMenuAddon implements Expansion, GetPlugin {
+import java.io.File;
+import java.util.Locale;
+
+public final class BottomMenuAddon implements Expansion, Reloadable, GetPlugin, GetLogger, DataFolder {
+    private final MainConfig mainConfig = ConfigGenerator.newInstance(MainConfig.class, new BukkitConfig(new File(getDataFolder(), "config.yml")));
     private MenuHandler menuHandler;
 
     @Override
     public void onEnable() {
-        menuHandler = new BukkitMenuHandler(this);
+        menuHandler = createMenuHandler();
         menuHandler.onEnable();
 
         CloseBottomMenuAction closeAction = CloseBottomMenuAction.create(this);
@@ -30,7 +43,32 @@ public final class BottomMenuAddon implements Expansion, GetPlugin {
         }
     }
 
+    private MenuHandler createMenuHandler() {
+        String handlerType = mainConfig.getHandlerType().toUpperCase(Locale.ROOT);
+        if (handlerType.equals("PACKET")) {
+            if (Bukkit.getPluginManager().isPluginEnabled("packetevents")) {
+                return new PacketMenuHandler(this);
+            } else {
+                getLogger().log(LogLevel.WARN, "PacketEvents is not enabled. Fallback to Bukkit Menu Handler");
+            }
+        }
+        return new BukkitMenuHandler(this);
+    }
+
     public MenuHandler getMenuHandler() {
         return menuHandler;
+    }
+
+    @Override
+    public void onReload() {
+        if (menuHandler != null) {
+            menuHandler.onDisable();
+            menuHandler = null;
+        }
+
+        mainConfig.reloadConfig();
+
+        menuHandler = createMenuHandler();
+        menuHandler.onEnable();
     }
 }
