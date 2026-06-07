@@ -70,7 +70,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
                 playerView.task = null;
             }
             playerView.view = view;
-            sendMenuPackets(player, view);
+            sendMenuPackets(player, playerView);
 
             long interval = view.getUpdateInterval();
             if (interval >= 0) {
@@ -81,7 +81,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
                         if (currentView.view != view) return;
                         Player onlinePlayer = Bukkit.getPlayer(uuid);
                         if (onlinePlayer != null && onlinePlayer.isOnline()) {
-                            sendMenuPackets(onlinePlayer, view);
+                            sendMenuPackets(onlinePlayer, currentView);
                         }
                     }
                 }, interval, interval);
@@ -100,14 +100,13 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         }
     }
 
-    private int getContainerSize(int activeWindowId, Player player) {
-        if (activeWindowId == 0) return 9;
+    private int getContainerSize(Player player) {
         Inventory topInv = getTopInventory(player);
-        return topInv != null ? topInv.getSize() : 9;
+        return (topInv == null || topInv.getHolder() instanceof Player) ? 9 : topInv.getSize();
     }
 
-    private int getWindowSlot(int activeWindowId, int internalSlot, Player player) {
-        int containerSize = getContainerSize(activeWindowId, player);
+    private int getWindowSlot(int internalSlot, Player player) {
+        int containerSize = getContainerSize(player);
         if (internalSlot <= 8) {
             return containerSize + 27 + internalSlot;
         } else if (internalSlot <= 17) {
@@ -119,8 +118,8 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         }
     }
 
-    private int getInternalSlot(int activeWindowId, int rawSlot, Player player) {
-        int containerSize = getContainerSize(activeWindowId, player);
+    private int getInternalSlot(int rawSlot, Player player) {
+        int containerSize = getContainerSize(player);
         if (rawSlot >= containerSize && rawSlot < containerSize + 9) {
             return rawSlot - containerSize + 9;
         } else if (rawSlot >= containerSize + 9 && rawSlot < containerSize + 18) {
@@ -133,18 +132,26 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         return -1;
     }
 
-    private void sendMenuPackets(Player player, MenuView view) {
+    private void sendMenuPackets(Player player, PlayerView playerView) {
+        MenuView view = playerView.view;
+        if (view == null) return;
+
+        Map<Integer, ItemStack> menuItems = view.getItems();
+        playerView.items.clear();
+        if (menuItems != null) {
+            playerView.items.putAll(menuItems);
+        }
+
         Inventory topInv = getTopInventory(player);
         boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
         int activeWindowId = isPlayerHolder ? 0 : activeWindowIds.getOrDefault(player.getUniqueId(), 0);
 
-        Map<Integer, ItemStack> items = view.getItems();
         for (int i = 0; i < 36; i++) {
-            ItemStack bukkitItem = items.get(i);
+            ItemStack bukkitItem = playerView.items.get(i);
             com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
                     bukkitItem != null ? bukkitItem : new ItemStack(Material.AIR)
             );
-            int windowSlot = getWindowSlot(activeWindowId, i, player);
+            int windowSlot = getWindowSlot(i, player);
             WrapperPlayServerSetSlot setSlot = new WrapperPlayServerSetSlot(activeWindowId, 0, windowSlot, packetItem);
             PacketEvents.getAPI().getPlayerManager().sendPacket(player, setSlot);
         }
@@ -161,6 +168,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
             if (playerView.task != null) {
                 playerView.task.cancel();
             }
+            playerView.items.clear();
             playerView.view.onClose();
         }
         player.updateInventory();
@@ -199,6 +207,34 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         return item1.isSimilar(item2);
     }
 
+    private InventoryClickEvent createClickEvent(Player player, WrapperPlayClientClickWindow wrapper, int packetSlot) {
+        ClickType bukkitClickType = ClickType.LEFT;
+        InventoryAction action = InventoryAction.NOTHING;
+
+        int button = wrapper.getButton();
+        WrapperPlayClientClickWindow.WindowClickType clickType = wrapper.getWindowClickType();
+
+        if (clickType == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE) {
+            bukkitClickType = (button == 0) ? ClickType.SHIFT_LEFT : ClickType.SHIFT_RIGHT;
+            action = InventoryAction.MOVE_TO_OTHER_INVENTORY;
+        } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP) {
+            if (button == 0) {
+                action = InventoryAction.PICKUP_ALL;
+            } else if (button == 1) {
+                bukkitClickType = ClickType.RIGHT;
+                action = InventoryAction.PICKUP_HALF;
+            }
+        }
+
+        return new InventoryClickEvent(
+                player.getOpenInventory(),
+                SlotType.CONTAINER,
+                packetSlot,
+                bukkitClickType,
+                action
+        );
+    }
+
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         Player player = event.getPlayer();
@@ -214,49 +250,27 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
             boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
             int windowId = wrapper.getWindowId();
 
-            if ((isPlayerHolder && windowId == 0) || (!isPlayerHolder && windowId > 0)) {
+            if (isPlayerHolder == (windowId == 0)) {
                 int packetSlot = wrapper.getSlot();
-                int internalSlot = getInternalSlot(isPlayerHolder ? 0 : windowId, packetSlot, player);
+                int internalSlot = getInternalSlot(packetSlot, player);
                 if (internalSlot == -1) return;
 
                 event.setCancelled(true);
 
-                Bukkit.getScheduler().runTask(addon.getPlugin(), () -> {
+                SchedulerUtil.global().run(() -> {
                     MenuView view;
                     synchronized (playerView) {
                         view = playerView.view;
                     }
                     if (view != null) {
-                        ClickType bukkitClickType = ClickType.LEFT;
-                        InventoryAction action = InventoryAction.NOTHING;
-
-                        int button = wrapper.getButton();
-                        WrapperPlayClientClickWindow.WindowClickType clickType = wrapper.getWindowClickType();
-
-                        if (clickType == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE) {
-                            bukkitClickType = (button == 0) ? ClickType.SHIFT_LEFT : ClickType.SHIFT_RIGHT;
-                            action = InventoryAction.MOVE_TO_OTHER_INVENTORY;
-                        } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP) {
-                            if (button == 0) {
-                                action = InventoryAction.PICKUP_ALL;
-                            } else if (button == 1) {
-                                bukkitClickType = ClickType.RIGHT;
-                                action = InventoryAction.PICKUP_HALF;
-                            }
-                        }
-
-                        // Create Click Event using the raw packetSlot
-                        InventoryClickEvent clickEvent = new InventoryClickEvent(
-                                player.getOpenInventory(),
-                                SlotType.CONTAINER,
-                                packetSlot,
-                                bukkitClickType,
-                                action
-                        );
+                        InventoryClickEvent clickEvent = createClickEvent(player, wrapper, packetSlot);
                         view.onClick(clickEvent);
 
                         // Reset slot and cursor on the main thread to avoid duplication on client cursor
-                        ItemStack item = view.getItems().get(internalSlot);
+                        ItemStack item;
+                        synchronized (playerView) {
+                            item = playerView.items.get(internalSlot);
+                        }
                         com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
                                 item != null ? item : new ItemStack(Material.AIR)
                         );
@@ -297,13 +311,13 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         if (event.getPacketType() == PacketType.Play.Server.SET_SLOT) {
             WrapperPlayServerSetSlot wrapper = new WrapperPlayServerSetSlot(event);
             int windowId = wrapper.getWindowId();
-            if ((isPlayerHolder && windowId == 0) || (!isPlayerHolder && windowId > 0)) {
+            if (isPlayerHolder == (windowId == 0)) {
                 int slot = wrapper.getSlot();
                 int containerSize = isPlayerHolder ? 9 : topInv.getSize();
                 if (slot >= containerSize && slot < containerSize + 36) {
-                    int internalSlot = getInternalSlot(isPlayerHolder ? 0 : windowId, slot, player);
+                    int internalSlot = getInternalSlot(slot, player);
                     if (internalSlot != -1 && playerView.view != null) {
-                        ItemStack menuItem = playerView.view.getItems().get(internalSlot);
+                        ItemStack menuItem = playerView.items.get(internalSlot);
                         ItemStack packetItem = SpigotConversionUtil.toBukkitItemStack(wrapper.getItem());
                         if (!isSimilar(menuItem, packetItem)) {
                             event.setCancelled(true);
@@ -314,15 +328,14 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         } else if (event.getPacketType() == PacketType.Play.Server.WINDOW_ITEMS) {
             WrapperPlayServerWindowItems wrapper = new WrapperPlayServerWindowItems(event);
             int windowId = wrapper.getWindowId();
-            if ((isPlayerHolder && windowId == 0) || (!isPlayerHolder && windowId > 0)) {
+            if (isPlayerHolder == (windowId == 0)) {
                 if (playerView.view != null) {
                     int containerSize = isPlayerHolder ? 9 : topInv.getSize();
                     List<com.github.retrooper.packetevents.protocol.item.ItemStack> items = new ArrayList<>(wrapper.getItems());
                     if (items.size() >= containerSize + 36) {
-                        Map<Integer, ItemStack> menuItems = playerView.view.getItems();
                         for (int i = 0; i < 36; i++) {
-                            int rawSlot = getWindowSlot(isPlayerHolder ? 0 : windowId, i, player);
-                            ItemStack bukkitItem = menuItems.get(i);
+                            int rawSlot = getWindowSlot(i, player);
+                            ItemStack bukkitItem = playerView.items.get(i);
                             com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
                                     bukkitItem != null ? bukkitItem : new ItemStack(Material.AIR)
                               );
@@ -338,5 +351,6 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
     private static final class PlayerView {
         private MenuView view;
         private Task task;
+        private final Map<Integer, ItemStack> items = new ConcurrentHashMap<>();
     }
 }
