@@ -74,7 +74,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
 
             long interval = view.getUpdateInterval();
             if (interval >= 0) {
-                playerView.task = SchedulerUtil.entity(player).runTimer(() -> {
+                playerView.task = SchedulerUtil.async().runTimer(() -> {
                     PlayerView currentView = viewMap.get(uuid);
                     if (currentView == null) return;
                     synchronized (currentView) {
