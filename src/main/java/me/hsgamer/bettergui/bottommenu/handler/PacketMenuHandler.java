@@ -136,7 +136,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         MenuView view = playerView.view;
         if (view == null) return;
 
-        Map<Integer, ItemStack> menuItems = view.getNormalizedItems();
+        Map<Integer, ItemStack> menuItems = view.getItems();
         playerView.items.clear();
         if (menuItems != null) {
             playerView.items.putAll(menuItems);

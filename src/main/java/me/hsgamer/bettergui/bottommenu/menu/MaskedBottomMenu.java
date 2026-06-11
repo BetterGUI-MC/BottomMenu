@@ -31,16 +31,6 @@ public class MaskedBottomMenu extends BottomMenu<CraftUXButtonMap> implements Ba
 
     @Override
     public InventorySize makeFakeInventorySize() {
-        return new InventorySize() {
-            @Override
-            public int getSize() {
-                return 9 * 4;
-            }
-
-            @Override
-            public int getSlotPerRow() {
-                return 9;
-            }
-        };
+        return SIZE;
     }
 }
