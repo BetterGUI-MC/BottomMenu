@@ -136,7 +136,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
         MenuView view = playerView.view;
         if (view == null) return;
 
-        Map<Integer, ItemStack> menuItems = view.getItems();
+        Map<Integer, ItemStack> menuItems = view.getNormalizedItems();
         playerView.items.clear();
         if (menuItems != null) {
             playerView.items.putAll(menuItems);
@@ -338,7 +338,7 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
                             ItemStack bukkitItem = playerView.items.get(i);
                             com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
                                     bukkitItem != null ? bukkitItem : new ItemStack(Material.AIR)
-                              );
+                            );
                             items.set(rawSlot, packetItem);
                         }
                         wrapper.setItems(items);
@@ -349,8 +349,8 @@ public class PacketMenuHandler extends PacketListenerAbstract implements MenuHan
     }
 
     private static final class PlayerView {
+        private final Map<Integer, ItemStack> items = new ConcurrentHashMap<>();
         private MenuView view;
         private Task task;
-        private final Map<Integer, ItemStack> items = new ConcurrentHashMap<>();
     }
 }

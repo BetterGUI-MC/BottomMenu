@@ -60,7 +60,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
             playerView.view = view;
 
             // Set initial items
-            Map<Integer, ItemStack> menuItems = view.getItems();
+            Map<Integer, ItemStack> menuItems = view.getNormalizedItems();
             for (int i = 0; i < 36; i++) {
                 inv.setItem(i, menuItems.getOrDefault(i, null));
             }
@@ -75,7 +75,7 @@ public class BukkitMenuHandler implements MenuHandler, Listener {
                         if (currentView.view != view) return;
                         Player onlinePlayer = Bukkit.getPlayer(uuid);
                         if (onlinePlayer != null && onlinePlayer.isOnline()) {
-                            Map<Integer, ItemStack> updatedItems = view.getItems();
+                            Map<Integer, ItemStack> updatedItems = view.getNormalizedItems();
                             PlayerInventory currentInv = onlinePlayer.getInventory();
                             for (int i = 0; i < 36; i++) {
                                 currentInv.setItem(i, updatedItems.getOrDefault(i, null));

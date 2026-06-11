@@ -32,7 +32,6 @@ public class BottomMenu extends BaseMenu {
     private final BottomMenuAddon addon;
     private final SimpleButtonMap buttonMap;
     private final long updateTicks;
-    private final boolean normalizeSlots;
 
     public BottomMenu(BottomMenuAddon addon, Config config) {
         super(config);
@@ -48,11 +47,6 @@ public class BottomMenu extends BaseMenu {
                     }
                 })
                 .orElse(0L);
-
-        normalizeSlots = Optional.ofNullable(MapUtils.getIfFound(menuSettings, "normalize-slots"))
-                .map(String::valueOf)
-                .map(Boolean::parseBoolean)
-                .orElse(true);
 
         this.buttonMap = new SimpleButtonMap();
         for (Map.Entry<String, Object> entry : configSettings.entrySet()) {
@@ -71,24 +65,10 @@ public class BottomMenu extends BaseMenu {
             } else {
                 ButtonBuilder.INSTANCE.build(new ButtonBuilder.Input(this, "button_" + key, values)).ifPresent(button -> {
                     button.init();
-                    SlotUtil.getSlots(values).map(this::normalizeSlot).forEach(slot -> buttonMap.setButton(slot, button));
+                    SlotUtil.getSlots(values).forEach(slot -> buttonMap.setButton(slot, button));
                 });
             }
         }
-    }
-
-    private int normalizeSlot(int slot) {
-        if (!normalizeSlots) {
-            return slot;
-        }
-
-        if (slot >= 0 && slot <= 26) {
-            slot += 9;
-        } else if (slot >= 27 && slot <= 35) {
-            slot -= 27;
-        }
-
-        return slot;
     }
 
     @Override
