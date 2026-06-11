@@ -25,8 +25,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 public abstract class BottomMenu<T extends ButtonMap> extends BaseMenu {
-    private final BottomMenuAddon addon;
-    private final T buttonMap;
+    protected final BottomMenuAddon addon;
+    protected final T buttonMap;
     private final long updateTicks;
 
     protected BottomMenu(BottomMenuAddon addon, Config config) {
