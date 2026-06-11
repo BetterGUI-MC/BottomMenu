@@ -1,21 +1,17 @@
 package me.hsgamer.bettergui.bottommenu.menu;
 
-import me.hsgamer.bettergui.api.button.WrappedButton;
 import me.hsgamer.bettergui.api.menu.Menu;
 import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
 import me.hsgamer.bettergui.bottommenu.view.MenuView;
-import me.hsgamer.bettergui.builder.ButtonBuilder;
 import me.hsgamer.bettergui.menu.BaseMenu;
 import me.hsgamer.bettergui.util.ProcessApplierConstants;
 import me.hsgamer.bettergui.util.SchedulerUtil;
-import me.hsgamer.bettergui.util.SlotUtil;
 import me.hsgamer.hscore.bukkit.gui.event.BukkitClickEvent;
 import me.hsgamer.hscore.bukkit.gui.object.BukkitItem;
-import me.hsgamer.hscore.collections.map.CaseInsensitiveStringMap;
 import me.hsgamer.hscore.common.MapUtils;
 import me.hsgamer.hscore.config.Config;
+import me.hsgamer.hscore.minecraft.gui.button.ButtonMap;
 import me.hsgamer.hscore.minecraft.gui.button.DisplayButton;
-import me.hsgamer.hscore.minecraft.gui.simple.SimpleButtonMap;
 import me.hsgamer.hscore.task.BatchRunnable;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -28,12 +24,12 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-public class BottomMenu extends BaseMenu {
+public abstract class BottomMenu<T extends ButtonMap> extends BaseMenu {
     private final BottomMenuAddon addon;
-    private final SimpleButtonMap buttonMap;
+    private final T buttonMap;
     private final long updateTicks;
 
-    public BottomMenu(BottomMenuAddon addon, Config config) {
+    protected BottomMenu(BottomMenuAddon addon, Config config) {
         super(config);
         this.addon = addon;
 
@@ -48,42 +44,18 @@ public class BottomMenu extends BaseMenu {
                 })
                 .orElse(0L);
 
-        this.buttonMap = new SimpleButtonMap();
-        for (Map.Entry<String, Object> entry : configSettings.entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            if (!(value instanceof Map)) {
-                continue;
-            }
-            //noinspection unchecked
-            Map<String, Object> values = new CaseInsensitiveStringMap<>((Map<String, Object>) value);
-            if (key.equalsIgnoreCase("default-icon") || key.equalsIgnoreCase("default-button")) {
-                ButtonBuilder.INSTANCE.build(new ButtonBuilder.Input(this, "button_" + key, values)).ifPresent(button -> {
-                    button.init();
-                    buttonMap.setDefaultButton(button);
-                });
-            } else {
-                ButtonBuilder.INSTANCE.build(new ButtonBuilder.Input(this, "button_" + key, values)).ifPresent(button -> {
-                    button.init();
-                    SlotUtil.getSlots(values).forEach(slot -> buttonMap.setButton(slot, button));
-                });
-            }
-        }
+        this.buttonMap = createButtonMap(configSettings);
     }
+
+    protected abstract T createButtonMap(Map<String, Object> configSettings);
+
+    protected abstract void refresh(UUID uuid, T buttonMap);
 
     @Override
     protected boolean createChecked(Player player, String[] args, boolean bypass) {
         UUID uuid = player.getUniqueId();
 
-        buttonMap.getButtonSlotMap().values()
-                .stream()
-                .filter(WrappedButton.class::isInstance)
-                .map(WrappedButton.class::cast)
-                .forEach(button -> button.refresh(uuid));
-        Optional.of(buttonMap.getDefaultButton())
-                .filter(WrappedButton.class::isInstance)
-                .map(WrappedButton.class::cast)
-                .ifPresent(button -> button.refresh(uuid));
+        refresh(uuid, buttonMap);
 
         if (!openActionApplier.isEmpty()) {
             BatchRunnable batchRunnable = new BatchRunnable();
