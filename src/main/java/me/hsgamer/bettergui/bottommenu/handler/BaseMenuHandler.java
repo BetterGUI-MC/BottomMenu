@@ -13,7 +13,9 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -45,7 +47,33 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
 
     protected abstract V createPlayerView(Player player);
 
-    protected abstract void sendMenuPackets(Player player, V playerView);
+    protected void sendMenuPackets(Player player, V playerView, boolean force) {
+        MenuView view = playerView.view;
+        if (view == null) return;
+
+        Map<Integer, ItemStack> menuItems = view.getItems();
+        if (menuItems == null) return;
+
+        Map<Integer, ItemStack> updates = new HashMap<>();
+        for (int i = 0; i < 36; i++) {
+            ItemStack newItem = menuItems.get(i);
+            ItemStack cachedItem = playerView.fakedItems.get(i);
+            if (force || !Objects.equals(newItem, cachedItem)) {
+                if (newItem == null) {
+                    playerView.fakedItems.remove(i);
+                } else {
+                    playerView.fakedItems.put(i, newItem);
+                }
+                updates.put(i, newItem);
+            }
+        }
+
+        if (!updates.isEmpty()) {
+            applyUpdates(player, updates);
+        }
+    }
+
+    protected abstract void applyUpdates(Player player, Map<Integer, ItemStack> updates);
 
     protected abstract Scheduler getScheduler(Player player);
 
@@ -58,7 +86,7 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
                 if (currentView.view != view) return;
                 Player onlinePlayer = Bukkit.getPlayer(uuid);
                 if (onlinePlayer != null && onlinePlayer.isOnline()) {
-                    sendMenuPackets(onlinePlayer, currentView);
+                    sendMenuPackets(onlinePlayer, currentView, false);
                 }
             }
         }, interval, interval);
@@ -74,10 +102,13 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
                 playerView.task.cancel();
                 playerView.task = null;
             }
+            if (playerView.view != null) {
+                playerView.view.onClose();
+            }
             playerView.view = view;
 
-            // Set initial items
-            sendMenuPackets(player, playerView);
+            // Set initial items with force update
+            sendMenuPackets(player, playerView, true);
 
             // Schedule update task if interval >= 0
             long interval = view.getUpdateInterval();
@@ -93,6 +124,9 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
             synchronized (playerView) {
                 if (playerView.task != null) {
                     playerView.task.cancel();
+                }
+                if (playerView.view != null) {
+                    playerView.view.onClose();
                 }
                 playerView.fakedItems.clear();
                 playerView.view.onClose();

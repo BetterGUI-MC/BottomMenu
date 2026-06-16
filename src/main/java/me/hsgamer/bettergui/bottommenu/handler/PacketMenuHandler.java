@@ -13,7 +13,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerWi
 import io.github.projectunified.minelib.scheduler.async.AsyncScheduler;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
-import me.hsgamer.bettergui.bottommenu.view.MenuView;
 import me.hsgamer.bettergui.util.SchedulerUtil;
 import me.hsgamer.hscore.logger.common.LogLevel;
 import org.bukkit.Material;
@@ -50,34 +49,19 @@ public class PacketMenuHandler extends BaseMenuHandler<PacketMenuHandler.PlayerV
     }
 
     @Override
-    protected void sendMenuPackets(Player player, PlayerView playerView) {
-        MenuView view = playerView.view;
-        if (view == null) return;
-
-        Map<Integer, ItemStack> menuItems = view.getItems();
-        if (menuItems == null) return;
-
+    protected void applyUpdates(Player player, Map<Integer, ItemStack> updates) {
         Inventory topInv = getTopInventory(player);
         boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
         int activeWindowId = isPlayerHolder ? 0 : activeWindowIds.getOrDefault(player.getUniqueId(), 0);
 
-        for (int i = 0; i < 36; i++) {
-            ItemStack newItem = menuItems.get(i);
-            ItemStack cachedItem = playerView.fakedItems.get(i);
-            if (!Objects.equals(newItem, cachedItem)) {
-                if (newItem == null) {
-                    playerView.fakedItems.remove(i);
-                } else {
-                    playerView.fakedItems.put(i, newItem);
-                }
-
-                com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
-                        newItem != null ? newItem : new ItemStack(Material.AIR)
-                );
-                int windowSlot = getWindowSlot(i, player);
-                WrapperPlayServerSetSlot setSlot = new WrapperPlayServerSetSlot(activeWindowId, 0, windowSlot, packetItem);
-                PacketEvents.getAPI().getPlayerManager().sendPacket(player, setSlot);
-            }
+        for (Map.Entry<Integer, ItemStack> entry : updates.entrySet()) {
+            ItemStack item = entry.getValue();
+            com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
+                    item != null ? item : new ItemStack(Material.AIR)
+            );
+            int windowSlot = getWindowSlot(entry.getKey(), player);
+            WrapperPlayServerSetSlot setSlot = new WrapperPlayServerSetSlot(activeWindowId, 0, windowSlot, packetItem);
+            PacketEvents.getAPI().getPlayerManager().sendPacket(player, setSlot);
         }
     }
 

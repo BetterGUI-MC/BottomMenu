@@ -2,7 +2,6 @@ package me.hsgamer.bettergui.bottommenu.handler;
 
 import io.github.projectunified.minelib.scheduler.entity.EntityScheduler;
 import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
-import me.hsgamer.bettergui.bottommenu.view.MenuView;
 import me.hsgamer.bettergui.util.SchedulerUtil;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -20,7 +19,6 @@ import org.bukkit.inventory.PlayerInventory;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class BukkitMenuHandler extends BaseMenuHandler<BukkitMenuHandler.PlayerView> {
 
@@ -42,26 +40,10 @@ public class BukkitMenuHandler extends BaseMenuHandler<BukkitMenuHandler.PlayerV
     }
 
     @Override
-    protected void sendMenuPackets(Player player, PlayerView playerView) {
-        MenuView view = playerView.view;
-        if (view == null) return;
-
-        Map<Integer, ItemStack> menuItems = view.getItems();
-        if (menuItems == null) return;
-
+    protected void applyUpdates(Player player, Map<Integer, ItemStack> updates) {
         PlayerInventory inv = player.getInventory();
-        for (int i = 0; i < 36; i++) {
-            ItemStack newItem = menuItems.get(i);
-            ItemStack cachedItem = playerView.fakedItems.get(i);
-            if (!Objects.equals(newItem, cachedItem)) {
-                if (newItem == null) {
-                    playerView.fakedItems.remove(i);
-                    inv.setItem(i, null);
-                } else {
-                    playerView.fakedItems.put(i, newItem);
-                    inv.setItem(i, newItem);
-                }
-            }
+        for (Map.Entry<Integer, ItemStack> entry : updates.entrySet()) {
+            inv.setItem(entry.getKey(), entry.getValue());
         }
     }
 
