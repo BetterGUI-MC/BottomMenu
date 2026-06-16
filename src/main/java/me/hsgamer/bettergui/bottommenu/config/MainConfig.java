@@ -7,10 +7,10 @@ public interface MainConfig {
     @ConfigPath("handler-type")
     @Comment({
             "The type of menu handlers this addon will use",
-            "Available: BUKKIT, PACKET"
+            "Available: AUTO, BUKKIT, PACKETEVENTS"
     })
     default String getHandlerType() {
-        return "BUKKIT";
+        return "AUTO";
     }
 
     void reloadConfig();
