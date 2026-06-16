@@ -247,9 +247,11 @@ public class PacketMenuHandler extends BaseMenuHandler<PacketMenuHandler.PlayerV
                         int internalSlot = getInternalSlot(slot, player);
                         if (internalSlot != -1 && playerView.view != null) {
                             ItemStack menuItem = playerView.fakedItems.get(internalSlot);
-                            ItemStack packetItem = SpigotConversionUtil.toBukkitItemStack(wrapper.getItem());
-                            if (!Objects.equals(menuItem, packetItem)) {
-                                event.setCancelled(true);
+                            if (menuItem != null) {
+                                ItemStack packetItem = SpigotConversionUtil.toBukkitItemStack(wrapper.getItem());
+                                if (!Objects.equals(menuItem, packetItem)) {
+                                    event.setCancelled(true);
+                                }
                             }
                         }
                     }
