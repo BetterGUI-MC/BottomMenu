@@ -34,7 +34,12 @@ public final class BottomMenuAddon implements Expansion, Reloadable, GetPlugin, 
         ActionBuilder.INSTANCE.register(input -> closeAction, "close-bottom-menu", "close-bottom");
         MenuBuilder.INSTANCE.register(config -> new SimpleBottomMenu(this, config), "bottom-menu", "bottom-gui", "bottom");
         if (getPlugin().get(AddonManager.class).getExpansionClassLoader("MaskedGUI").map(ExpansionClassLoader::getState).orElse(null) == ExpansionState.ENABLED) {
-            MenuBuilder.INSTANCE.register(config -> new MaskedBottomMenu(this, config), "masked-bottom-menu", "masked-bottom-gui", "masked-bottom");
+            try {
+                Class.forName("me.hsgamer.bettergui.maskedgui.menu.BaseMaskedMenu");
+                MenuBuilder.INSTANCE.register(config -> new MaskedBottomMenu(this, config), "masked-bottom-menu", "masked-bottom-gui", "masked-bottom");
+            } catch (Exception ignored) {
+                // IGNORED
+            }
         }
     }
 
