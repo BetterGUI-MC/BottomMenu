@@ -28,12 +28,12 @@ import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class PacketMenuHandler extends BaseMenuHandler<PacketMenuHandler.PlayerView> {
+public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHandler.PlayerView> {
     private final Map<UUID, Integer> activeWindowIds = new ConcurrentHashMap<>();
     private final PacketListener packetListener = new PacketListener();
     private Method getTopInventoryMethod;
 
-    public PacketMenuHandler(BottomMenuAddon addon) {
+    public PacketEventsMenuHandler(BottomMenuAddon addon) {
         super(addon);
         try {
             Class<?> viewClass = Class.forName("org.bukkit.inventory.InventoryView");

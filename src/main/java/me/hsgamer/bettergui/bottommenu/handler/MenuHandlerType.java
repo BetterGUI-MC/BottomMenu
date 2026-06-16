@@ -11,7 +11,7 @@ import java.util.function.Function;
 
 public enum MenuHandlerType {
     AUTO(() -> true, MenuHandlerType::findAuto),
-    PACKETEVENTS(() -> Bukkit.getPluginManager().isPluginEnabled("packetevents"), PacketMenuHandler::new),
+    PACKETEVENTS(() -> Bukkit.getPluginManager().isPluginEnabled("packetevents"), PacketEventsMenuHandler::new),
     BUKKIT(() -> true, BukkitMenuHandler::new);
 
     private final BooleanSupplier available;
