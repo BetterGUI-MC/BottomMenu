@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
@@ -101,8 +102,9 @@ public class BukkitMenuHandler extends BaseMenuHandler<BukkitMenuHandler.PlayerV
         Player player = (Player) event.getWhoClicked();
         if (!contains(player)) return;
 
+        Inventory topInventory = InventoryUtil.getTopInventory(event.getView());
         for (int slot : event.getRawSlots()) {
-            if (slot >= event.getView().getTopInventory().getSize() && (slot - event.getView().getTopInventory().getSize()) < 36) {
+            if (slot >= topInventory.getSize() && (slot - topInventory.getSize()) < 36) {
                 event.setCancelled(true);
                 break;
             }

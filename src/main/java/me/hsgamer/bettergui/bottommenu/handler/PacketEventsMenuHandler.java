@@ -14,7 +14,6 @@ import io.github.projectunified.minelib.scheduler.async.AsyncScheduler;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import me.hsgamer.bettergui.bottommenu.BottomMenuAddon;
 import me.hsgamer.bettergui.util.SchedulerUtil;
-import me.hsgamer.hscore.logger.common.LogLevel;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -24,23 +23,15 @@ import org.bukkit.event.inventory.InventoryType.SlotType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHandler.PlayerView> {
     private final Map<UUID, Integer> activeWindowIds = new ConcurrentHashMap<>();
     private final PacketListener packetListener = new PacketListener();
-    private Method getTopInventoryMethod;
 
     public PacketEventsMenuHandler(BottomMenuAddon addon) {
         super(addon);
-        try {
-            Class<?> viewClass = Class.forName("org.bukkit.inventory.InventoryView");
-            getTopInventoryMethod = viewClass.getMethod("getTopInventory");
-        } catch (Exception e) {
-            addon.getLogger().log(LogLevel.WARN, "Failed to initialize reflection method", e);
-        }
     }
 
     @Override
@@ -50,7 +41,7 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
 
     @Override
     protected void applyUpdates(Player player, Map<Integer, ItemStack> updates) {
-        Inventory topInv = getTopInventory(player);
+        Inventory topInv = InventoryUtil.getTopInventory(player);
         boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
         int activeWindowId = isPlayerHolder ? 0 : activeWindowIds.getOrDefault(player.getUniqueId(), 0);
 
@@ -70,19 +61,8 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
         return SchedulerUtil.async();
     }
 
-    private Inventory getTopInventory(Player player) {
-        if (getTopInventoryMethod == null) return null;
-        try {
-            Object openInv = player.getOpenInventory();
-            return (Inventory) getTopInventoryMethod.invoke(openInv);
-        } catch (Exception e) {
-            addon.getLogger().log(LogLevel.WARN, "Failed to invoke getTopInventory via reflection", e);
-            return null;
-        }
-    }
-
     private int getContainerSize(Player player) {
-        Inventory topInv = getTopInventory(player);
+        Inventory topInv = InventoryUtil.getTopInventory(player);
         return (topInv == null || topInv.getHolder() instanceof Player) ? 9 : topInv.getSize();
     }
 
@@ -181,7 +161,7 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
                 PlayerView playerView = viewMap.get(uuid);
                 if (playerView == null) return;
 
-                Inventory topInv = getTopInventory(player);
+                Inventory topInv = InventoryUtil.getTopInventory(player);
                 boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
                 int windowId = wrapper.getWindowId();
 
@@ -234,7 +214,7 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
             PlayerView playerView = viewMap.get(uuid);
             if (playerView == null) return;
 
-            Inventory topInv = getTopInventory(player);
+            Inventory topInv = InventoryUtil.getTopInventory(player);
             boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
 
             if (event.getPacketType() == PacketType.Play.Server.SET_SLOT) {
