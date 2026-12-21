@@ -19,9 +19,9 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> implements MenuHandler, Listener {
+public abstract class BaseMenuHandler implements MenuHandler, Listener {
     protected final BottomMenuAddon addon;
-    protected final Map<UUID, V> viewMap = new ConcurrentHashMap<>();
+    protected final Map<UUID, PlayerView> viewMap = new ConcurrentHashMap<>();
 
     protected BaseMenuHandler(BottomMenuAddon addon) {
         this.addon = addon;
@@ -33,7 +33,7 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
     }
 
     protected void handleMenuClick(Player player, InventoryClickEvent event) {
-        V playerView = viewMap.get(player.getUniqueId());
+        PlayerView playerView = viewMap.get(player.getUniqueId());
         if (playerView == null) return;
 
         MenuView view;
@@ -45,9 +45,11 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
         }
     }
 
-    protected abstract V createPlayerView(Player player);
+    protected PlayerView createPlayerView(Player player) {
+        return new PlayerView();
+    }
 
-    protected void sendMenuPackets(Player player, V playerView, boolean force) {
+    protected void sendMenuPackets(Player player, PlayerView playerView, boolean force) {
         MenuView view = playerView.view;
         if (view == null) return;
 
@@ -80,7 +82,7 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
     protected Task scheduleUpdateTask(Player player, MenuView view, long interval) {
         UUID uuid = player.getUniqueId();
         return getScheduler(player).runTimer(() -> {
-            V currentView = viewMap.get(uuid);
+            PlayerView currentView = viewMap.get(uuid);
             if (currentView == null) return;
             synchronized (currentView) {
                 if (currentView.view != view) return;
@@ -92,19 +94,25 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
         }, interval, interval);
     }
 
+    // Must be called while synchronized on playerView
+    protected void resetView(PlayerView playerView) {
+        if (playerView.task != null) {
+            playerView.task.cancel();
+            playerView.task = null;
+        }
+        if (playerView.view != null) {
+            playerView.view.onClose();
+            playerView.view = null;
+        }
+    }
+
     @Override
     public void view(Player player, MenuView view) {
         UUID uuid = player.getUniqueId();
-        V playerView = viewMap.computeIfAbsent(uuid, k -> createPlayerView(player));
+        PlayerView playerView = viewMap.computeIfAbsent(uuid, k -> createPlayerView(player));
 
         synchronized (playerView) {
-            if (playerView.task != null) {
-                playerView.task.cancel();
-                playerView.task = null;
-            }
-            if (playerView.view != null) {
-                playerView.view.onClose();
-            }
+            resetView(playerView);
             playerView.view = view;
 
             // Set initial items with force update
@@ -118,18 +126,12 @@ public abstract class BaseMenuHandler<V extends BaseMenuHandler.PlayerView> impl
         }
     }
 
-    protected V closeInternal(UUID uuid) {
-        V playerView = viewMap.remove(uuid);
+    protected PlayerView closeInternal(UUID uuid) {
+        PlayerView playerView = viewMap.remove(uuid);
         if (playerView != null) {
             synchronized (playerView) {
-                if (playerView.task != null) {
-                    playerView.task.cancel();
-                }
-                if (playerView.view != null) {
-                    playerView.view.onClose();
-                }
+                resetView(playerView);
                 playerView.fakedItems.clear();
-                playerView.view.onClose();
             }
         }
         return playerView;

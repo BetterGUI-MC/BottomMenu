@@ -23,33 +23,27 @@ public enum MenuHandlerType {
     }
 
     private static MenuHandler findAuto(BottomMenuAddon addon) {
-        for (MenuHandlerType type : MenuHandlerType.values()) {
-            if (type == AUTO) {
-                continue;
+        for (MenuHandlerType type : values()) {
+            if (type != AUTO && type.available.getAsBoolean()) {
+                return type.handlerFunction.apply(addon);
             }
-            if (!type.available.getAsBoolean()) {
-                continue;
-            }
-            return type.handlerFunction.apply(addon);
         }
         return null;
     }
 
+    private static MenuHandler fallback(BottomMenuAddon addon, String type) {
+        addon.getLogger().log(LogLevel.WARN, "Invalid menu handler type: " + type + ". Fallback to Bukkit Menu Handler");
+        return new BukkitMenuHandler(addon);
+    }
+
     public static MenuHandler find(BottomMenuAddon addon) {
-        return Optional.ofNullable(addon.getMainConfig().getHandlerType())
-                .map(String::toUpperCase)
-                .map(s -> {
-                    try {
-                        return MenuHandlerType.valueOf(addon.getMainConfig().getHandlerType().toUpperCase(Locale.ROOT));
-                    } catch (Exception e) {
-                        return null;
-                    }
-                })
-                .flatMap(menuHandlerType -> menuHandlerType.getHandler(addon))
-                .orElseGet(() -> {
-                    addon.getLogger().log(LogLevel.WARN, "Invalid menu handler type: " + addon.getMainConfig().getHandlerType() + ". Fallback to Bukkit Menu Handler");
-                    return new BukkitMenuHandler(addon);
-                });
+        String type = addon.getMainConfig().getHandlerType();
+        try {
+            return MenuHandlerType.valueOf(type.toUpperCase(Locale.ROOT)).getHandler(addon)
+                    .orElseGet(() -> fallback(addon, type));
+        } catch (Exception e) {
+            return fallback(addon, type);
+        }
     }
 
     public Optional<MenuHandler> getHandler(BottomMenuAddon addon) {

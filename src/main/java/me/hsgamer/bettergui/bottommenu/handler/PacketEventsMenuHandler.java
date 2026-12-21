@@ -26,7 +26,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHandler.PlayerView> {
+public class PacketEventsMenuHandler extends BaseMenuHandler {
     private final Map<UUID, Integer> activeWindowIds = new ConcurrentHashMap<>();
     private final PacketListener packetListener = new PacketListener();
 
@@ -35,24 +35,13 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
     }
 
     @Override
-    protected PlayerView createPlayerView(Player player) {
-        return new PlayerView();
-    }
-
-    @Override
     protected void applyUpdates(Player player, Map<Integer, ItemStack> updates) {
         Inventory topInv = InventoryUtil.getTopInventory(player);
-        boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
-        int activeWindowId = isPlayerHolder ? 0 : activeWindowIds.getOrDefault(player.getUniqueId(), 0);
+        int activeWindowId = isPlayerInventoryView(topInv) ? 0 : activeWindowIds.getOrDefault(player.getUniqueId(), 0);
+        int containerSize = getContainerSize(topInv);
 
         for (Map.Entry<Integer, ItemStack> entry : updates.entrySet()) {
-            ItemStack item = entry.getValue();
-            com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
-                    item != null ? item : new ItemStack(Material.AIR)
-            );
-            int windowSlot = getWindowSlot(entry.getKey(), player);
-            WrapperPlayServerSetSlot setSlot = new WrapperPlayServerSetSlot(activeWindowId, 0, windowSlot, packetItem);
-            PacketEvents.getAPI().getPlayerManager().sendPacket(player, setSlot);
+            sendSetSlot(player, activeWindowId, getWindowSlot(entry.getKey(), containerSize), entry.getValue());
         }
     }
 
@@ -61,36 +50,33 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
         return SchedulerUtil.async();
     }
 
-    private int getContainerSize(Player player) {
-        Inventory topInv = InventoryUtil.getTopInventory(player);
-        return (topInv == null || topInv.getHolder() instanceof Player) ? 9 : topInv.getSize();
+    private boolean isPlayerInventoryView(Inventory topInv) {
+        return topInv == null || topInv.getHolder() instanceof Player;
     }
 
-    private int getWindowSlot(int internalSlot, Player player) {
-        int containerSize = getContainerSize(player);
-        if (internalSlot <= 8) {
-            return containerSize + 27 + internalSlot;
-        } else if (internalSlot <= 17) {
-            return containerSize + (internalSlot - 9);
-        } else if (internalSlot <= 26) {
-            return containerSize + 9 + (internalSlot - 18);
-        } else {
-            return containerSize + 18 + (internalSlot - 27);
-        }
+    private int getContainerSize(Inventory topInv) {
+        return isPlayerInventoryView(topInv) ? 9 : topInv.getSize();
     }
 
-    private int getInternalSlot(int rawSlot, Player player) {
-        int containerSize = getContainerSize(player);
-        if (rawSlot >= containerSize && rawSlot < containerSize + 9) {
-            return rawSlot - containerSize + 9;
-        } else if (rawSlot >= containerSize + 9 && rawSlot < containerSize + 18) {
-            return rawSlot - (containerSize + 9) + 18;
-        } else if (rawSlot >= containerSize + 18 && rawSlot < containerSize + 27) {
-            return rawSlot - (containerSize + 18) + 27;
-        } else if (rawSlot >= containerSize + 27 && rawSlot < containerSize + 36) {
-            return rawSlot - (containerSize + 27);
-        }
-        return -1;
+    private int getWindowSlot(int slot, int containerSize) {
+        int row = slot / 9;
+        return containerSize + (row == 0 ? 3 : row - 1) * 9 + slot % 9;
+    }
+
+    private int getInternalSlot(int rawSlot, int containerSize) {
+        int offset = rawSlot - containerSize;
+        if (offset < 0 || offset >= 36) return -1;
+        int row = offset / 9;
+        return (row == 3 ? 0 : row + 1) * 9 + offset % 9;
+    }
+
+    private com.github.retrooper.packetevents.protocol.item.ItemStack toPacketItem(ItemStack item) {
+        return SpigotConversionUtil.fromBukkitItemStack(item != null ? item : new ItemStack(Material.AIR));
+    }
+
+    private void sendSetSlot(Player player, int windowId, int slot, ItemStack item) {
+        WrapperPlayServerSetSlot packet = new WrapperPlayServerSetSlot(windowId, 0, slot, toPacketItem(item));
+        PacketEvents.getAPI().getPlayerManager().sendPacket(player, packet);
     }
 
     @Override
@@ -142,9 +128,6 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
         );
     }
 
-    public static final class PlayerView extends BaseMenuHandler.PlayerView {
-    }
-
     private class PacketListener extends PacketListenerAbstract {
         public PacketListener() {
             super(PacketListenerPriority.HIGH);
@@ -162,39 +145,28 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
                 if (playerView == null) return;
 
                 Inventory topInv = InventoryUtil.getTopInventory(player);
-                boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
-                int windowId = wrapper.getWindowId();
+                if (isPlayerInventoryView(topInv) != (wrapper.getWindowId() == 0)) return;
 
-                if (isPlayerHolder == (windowId == 0)) {
-                    int packetSlot = wrapper.getSlot();
-                    int internalSlot = getInternalSlot(packetSlot, player);
-                    if (internalSlot == -1) return;
+                int packetSlot = wrapper.getSlot();
+                int internalSlot = getInternalSlot(packetSlot, getContainerSize(topInv));
+                if (internalSlot == -1) return;
 
-                    event.setCancelled(true);
+                event.setCancelled(true);
 
-                    SchedulerUtil.global().run(() -> {
-                        InventoryClickEvent clickEvent = createClickEvent(player, wrapper, packetSlot);
-                        handleMenuClick(player, clickEvent);
+                SchedulerUtil.global().run(() -> {
+                    InventoryClickEvent clickEvent = createClickEvent(player, wrapper, packetSlot);
+                    handleMenuClick(player, clickEvent);
 
-                        // Reset slot and cursor on the main thread to avoid duplication on client cursor
-                        ItemStack item;
-                        synchronized (playerView) {
-                            item = playerView.fakedItems.get(internalSlot);
-                        }
-                        com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
-                                item != null ? item : new ItemStack(Material.AIR)
-                        );
-                        WrapperPlayServerSetSlot setSlot = new WrapperPlayServerSetSlot(wrapper.getWindowId(), 0, packetSlot, packetItem);
-                        PacketEvents.getAPI().getPlayerManager().sendPacket(player, setSlot);
-
-                        ItemStack cursorItem = player.getItemOnCursor();
-                        com.github.retrooper.packetevents.protocol.item.ItemStack packetCursorItem = SpigotConversionUtil.fromBukkitItemStack(cursorItem);
-                        WrapperPlayServerSetSlot clearCursor = new WrapperPlayServerSetSlot(-1, 0, -1, packetCursorItem);
-                        PacketEvents.getAPI().getPlayerManager().sendPacket(player, clearCursor);
-                    });
-                }
+                    // Reset slot and cursor on the main thread to avoid duplication on client cursor
+                    ItemStack item;
+                    synchronized (playerView) {
+                        item = playerView.fakedItems.get(internalSlot);
+                    }
+                    sendSetSlot(player, wrapper.getWindowId(), packetSlot, item);
+                    sendSetSlot(player, -1, -1, player.getItemOnCursor());
+                });
             } else if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-                activeWindowIds.put(uuid, 0);
+                activeWindowIds.remove(uuid);
             }
         }
 
@@ -208,23 +180,23 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
                 WrapperPlayServerOpenWindow wrapper = new WrapperPlayServerOpenWindow(event);
                 activeWindowIds.put(uuid, wrapper.getContainerId());
             } else if (event.getPacketType() == PacketType.Play.Server.CLOSE_WINDOW) {
-                activeWindowIds.put(uuid, 0);
+                activeWindowIds.remove(uuid);
             }
 
             PlayerView playerView = viewMap.get(uuid);
             if (playerView == null) return;
 
             Inventory topInv = InventoryUtil.getTopInventory(player);
-            boolean isPlayerHolder = topInv == null || topInv.getHolder() instanceof Player;
+            boolean isPlayerHolder = isPlayerInventoryView(topInv);
 
             if (event.getPacketType() == PacketType.Play.Server.SET_SLOT) {
                 WrapperPlayServerSetSlot wrapper = new WrapperPlayServerSetSlot(event);
                 int windowId = wrapper.getWindowId();
                 if (isPlayerHolder == (windowId == 0)) {
+                    int containerSize = getContainerSize(topInv);
                     int slot = wrapper.getSlot();
-                    int containerSize = isPlayerHolder ? 9 : topInv.getSize();
                     if (slot >= containerSize && slot < containerSize + 36) {
-                        int internalSlot = getInternalSlot(slot, player);
+                        int internalSlot = getInternalSlot(slot, containerSize);
                         if (internalSlot != -1 && playerView.view != null) {
                             ItemStack menuItem = playerView.fakedItems.get(internalSlot);
                             if (menuItem != null) {
@@ -239,21 +211,14 @@ public class PacketEventsMenuHandler extends BaseMenuHandler<PacketEventsMenuHan
             } else if (event.getPacketType() == PacketType.Play.Server.WINDOW_ITEMS) {
                 WrapperPlayServerWindowItems wrapper = new WrapperPlayServerWindowItems(event);
                 int windowId = wrapper.getWindowId();
-                if (isPlayerHolder == (windowId == 0)) {
-                    if (playerView.view != null) {
-                        int containerSize = isPlayerHolder ? 9 : topInv.getSize();
-                        List<com.github.retrooper.packetevents.protocol.item.ItemStack> items = new ArrayList<>(wrapper.getItems());
-                        if (items.size() >= containerSize + 36) {
-                            for (int i = 0; i < 36; i++) {
-                                int rawSlot = getWindowSlot(i, player);
-                                ItemStack bukkitItem = playerView.fakedItems.get(i);
-                                com.github.retrooper.packetevents.protocol.item.ItemStack packetItem = SpigotConversionUtil.fromBukkitItemStack(
-                                        bukkitItem != null ? bukkitItem : new ItemStack(Material.AIR)
-                                );
-                                items.set(rawSlot, packetItem);
-                            }
-                            wrapper.setItems(items);
+                if (isPlayerHolder == (windowId == 0) && playerView.view != null) {
+                    int containerSize = getContainerSize(topInv);
+                    List<com.github.retrooper.packetevents.protocol.item.ItemStack> items = new ArrayList<>(wrapper.getItems());
+                    if (items.size() >= containerSize + 36) {
+                        for (int i = 0; i < 36; i++) {
+                            items.set(getWindowSlot(i, containerSize), toPacketItem(playerView.fakedItems.get(i)));
                         }
+                        wrapper.setItems(items);
                     }
                 }
             }
