@@ -13,5 +13,13 @@ public interface MainConfig {
         return "AUTO";
     }
 
+    @ConfigPath("close-on-inventory-close")
+    @Comment({
+            "Close the bottom menu when the player closes an inventory"
+    })
+    default boolean isCloseOnInventoryClose() {
+        return true;
+    }
+
     void reloadConfig();
 }
