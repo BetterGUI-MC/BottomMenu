@@ -83,8 +83,12 @@ public class PacketEventsMenuHandler extends BaseMenuHandler {
     public void close(Player player) {
         UUID uuid = player.getUniqueId();
         activeWindowIds.remove(uuid);
-        closeInternal(uuid);
-        player.updateInventory();
+        if (closeInternal(uuid) == null) return;
+        SchedulerUtil.global().run(() -> {
+            if (player.isOnline() && !contains(player)) {
+                player.updateInventory();
+            }
+        });
     }
 
     @Override

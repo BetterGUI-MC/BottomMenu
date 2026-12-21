@@ -79,7 +79,11 @@ public class BukkitMenuHandler extends BaseMenuHandler {
         PlayerView playerView = (PlayerView) closeInternal(player.getUniqueId());
         if (playerView == null) return;
         restoreInventory(player, playerView.savedInventories);
-        player.updateInventory();
+        SchedulerUtil.global().run(() -> {
+            if (player.isOnline() && !contains(player)) {
+                player.updateInventory();
+            }
+        });
     }
 
     private boolean isHoldingMenuItem(Player player) {
